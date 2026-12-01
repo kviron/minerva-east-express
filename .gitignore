@@ -1,4 +1,6 @@
 /target/
-!/dist/
-/dist/*
-!/dist/*.oiplugin
+/dist/
+/.tools/
+/.agents/
+/.claude/
+/.conf/

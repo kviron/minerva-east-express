@@ -1,0 +1,80 @@
+name: Plugin release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: minerva-cli-v0.3.1
+          cache-directories: .tools/bin
+      - name: Validate version
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, tomllib
+          cargo = tomllib.loads(pathlib.Path("Cargo.toml").read_text())
+          plugin = tomllib.loads(pathlib.Path("plugin.toml").read_text())
+          version = cargo["package"]["version"]
+          assert plugin["version"] == version, "Cargo and plugin versions differ"
+          assert os.environ["TAG"] == f"v{version}", "Tag does not match plugin version"
+          assert plugin["id"] == "minerva.east-express", "Unexpected plugin identity"
+          PY
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Install pinned Minerva packaging CLI
+        run: |
+          if [ ! -x .tools/bin/openidea-plugin ]; then
+            cargo install --locked --debug --git https://github.com/kviron/minerva-harness.git --tag v0.3.1 --bin openidea-plugin --root .tools ide-host
+          fi
+          echo "$GITHUB_WORKSPACE/.tools/bin" >> "$GITHUB_PATH"
+      - name: Build and verify package
+        run: |
+          cargo build --locked --release --target wasm32-wasip2
+          mkdir -p dist
+          cp target/wasm32-wasip2/release/minerva_east_express.wasm dist/plugin.wasm
+          openidea-plugin pack --out "dist/minerva.east-express-${TAG#v}.oiplugin"
+          openidea-plugin check "dist/minerva.east-express-${TAG#v}.oiplugin"
+          cd dist
+          sha256sum "minerva.east-express-${TAG#v}.oiplugin" > SHA256SUMS
+      - name: Publish plugin release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            [ "$draft" = true ] || { echo "A published release cannot be replaced"; exit 1; }
+            gh release edit "$TAG" --title "Восточный экспресс ${TAG#v}" --notes-file "docs/releases/${TAG#v}.md"
+          else
+            gh release create "$TAG" --verify-tag --draft --title "Восточный экспресс ${TAG#v}" --notes-file "docs/releases/${TAG#v}.md"
+          fi
+          gh release upload "$TAG" "dist/minerva.east-express-${TAG#v}.oiplugin" dist/SHA256SUMS --clobber
+          gh release edit "$TAG" --draft=false --latest

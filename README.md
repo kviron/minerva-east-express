@@ -1,29 +1,32 @@
 # Восточный экспресс для Minerva IDE
 
-Самостоятельный плагин OpenIDEA с идентификатором `minerva.east-express`. Версия 0.1.4 добавляет страницу **Settings → Восточный экспресс → О плагине**. Команда показывает версию загруженного компонента и работает без открытого файла. Для её выполнения не нужны разрешения на доступ к проекту, сети или процессам.
+Необязательный плагин для **Minerva IDE 0.3.1 или новее** с идентификатором `minerva.east-express`. Окружения, производственные задачи и API сайтов OE развиваются и выпускаются отдельно от IDE. Плагин не устанавливается вместе с IDE автоматически.
+
+Скачайте `.oiplugin` на странице [самостоятельных выпусков](https://github.com/kviron/minerva-east-express/releases/latest). Для просмотра версии откройте **Settings → Восточный экспресс → О плагине**; разрешения на проект, сеть и процессы для этой команды не нужны.
 
 ## Установка
 
 1. Откройте **Settings → Plugins** в Minerva IDE.
 2. В меню с шестерёнкой выберите **Install Plugin from Package File…** и укажите файл `minerva.east-express-0.1.6.oiplugin`. При локальной установке IDE предупреждает, что пакет без подписи.
-3. В дереве Settings раскройте **Восточный экспресс → О плагине** и нажмите **Показать версию**. Появится уведомление «Восточный экспресс» с текстом «Версия 0.1.4».
+3. В дереве Settings раскройте **Восточный экспресс → О плагине** и нажмите **Показать версию**. Появится уведомление «Восточный экспресс» с текстом «Версия 0.1.6».
 
 Для установки достаточно одного файла `.oiplugin` и сборки Minerva IDE с поддержкой `root`, `global` и `showSecrets` в декларациях настроек. Rust и SDK нужны только разработчику.
 
 ## Разработка и сборка
 
-Исходники находятся в `plugins/east-express`. В `plugin.toml` объявлены пакет и команды, обработчики команд находятся в `src/lib.rs`. Rust SDK закреплён на выпуске OpenIDEA `v0.1.55` (Plugin API 1.18), поэтому каталог плагина можно собирать отдельно. При выпуске новой версии обновите номер и в `Cargo.toml`, и в `plugin.toml`.
+Этот репозиторий содержит только плагин. В `plugin.toml` объявлены пакет и команды, обработчики команд находятся в `src/lib.rs`. Rust SDK закреплён на выпуске OpenIDEA `v0.1.55` (Plugin API 1.18). Расширения хоста для глобальных настроек и авторизации сайтов OE требуют Minerva IDE 0.3.1 или новее.
 
-Из корня репозитория установите CLI для этой версии IDE.
+Установите CLI, закреплённый на совместимой версии Minerva IDE.
 
 ```powershell
-cargo install --locked --path crates/ide-host --bin openidea-plugin
+cargo install --locked --git https://github.com/kviron/minerva-harness.git --tag v0.3.1 --bin openidea-plugin ide-host
 ```
 
 Соберите пакет и проверьте сам архив.
 
 ```powershell
-cd plugins/east-express
+git clone https://github.com/kviron/minerva-east-express.git
+cd minerva-east-express
 cargo test --locked
 openidea-plugin build
 openidea-plugin pack --out dist/minerva.east-express-0.1.6.oiplugin
@@ -31,6 +34,15 @@ openidea-plugin check dist/minerva.east-express-0.1.6.oiplugin
 ```
 
 `build` собирает WebAssembly-компонент для `wasm32-wasip2` и помещает его в `dist/plugin.wasm`. Готовый установочный файл лежит рядом.
+
+## Выпуск новой версии
+
+1. Обновите версию в `Cargo.toml` и `plugin.toml`, добавьте заметки `docs/releases/<версия>.md`.
+2. Выполните `cargo fmt --all --check`, `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings`.
+3. Отправьте изменения в `main`, создайте тег `v<версия>` и отправьте его в GitHub.
+4. Workflow **Plugin release** проверит версии, выполнит тесты, соберёт WASM, упакует и проверит `.oiplugin` штатным CLI, затем опубликует пакет и `SHA256SUMS`.
+
+Версии плагина независимы от версий IDE. Пакеты хранятся в GitHub Releases; `dist/` и `target/` не добавляются в Git. Опубликованные теги и пакеты не перезаписываются. Неудачный draft можно пересобрать через **Run workflow**, указав существующий тег.
 
 Документация OpenIDEA — [создание плагина](https://github.com/l0ng-ai/openidea/blob/v0.1.55/docs/en/plugins/quickstart.mdx) и [формат пакета и установка](https://github.com/l0ng-ai/openidea/blob/v0.1.55/docs/en/plugins/publishing/packaging.mdx).
 
