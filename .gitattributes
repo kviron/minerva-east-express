@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.oiplugin binary
+
+/native/*.exe binary

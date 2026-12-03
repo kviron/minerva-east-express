@@ -11,3 +11,17 @@ description = "Force-stop one East Express process on the project host. Use a fr
 inputSchema = "schemas/mcp/environments/force-stop-process.json"
 readOnly = false
 destructive = true
+
+[[tools]]
+name = "environment_sync_preview"
+description = "Preview contours from rdboadm.ini and SVN working copies without changes."
+inputSchema = "schemas/mcp/environments/environment-sync-preview.json"
+readOnly = true
+destructive = false
+
+[[tools]]
+name = "environment_sync_apply"
+description = "Apply reviewed environment synchronization with its preview hash and metadata revision."
+inputSchema = "schemas/mcp/environments/environment-sync-apply.json"
+readOnly = false
+destructive = false

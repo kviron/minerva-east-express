@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "environment_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "environment_id"
+  ],
+  "additionalProperties": false
+}

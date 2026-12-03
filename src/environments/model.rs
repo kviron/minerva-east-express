@@ -1,6 +1,4 @@
-use openidea_plugin::Error;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::path::PathBuf;
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Registry {
@@ -60,27 +58,6 @@ pub struct Database {
     pub name: String,
 }
 
-impl Registry {
-    pub(super) fn validate(&self) -> Result<(), Error> {
-        fn check<'a>(value: &'a str, seen: &mut HashSet<&'a str>, kind: &str) -> Result<(), Error> {
-            if value.trim().is_empty() || !seen.insert(value) {
-                return Err(Error::Invalid(format!("Пустой или повторяющийся идентификатор: {kind}")));
-            }
-            Ok(())
-        }
-
-        let mut environments = HashSet::new();
-        for environment in &self.environments {
-            check(&environment.id, &mut environments, "окружение")?;
-            let mut contours = HashSet::new();
-            for contour in &environment.contours {
-                check(&contour.id, &mut contours, "контур")?;
-            }
-        }
-        Ok(())
-    }
-}
-
 #[derive(Deserialize, Serialize)]
 pub struct Process {
     pub name: String,
@@ -89,62 +66,37 @@ pub struct Process {
     pub window: Option<bool>,
 }
 
-/// Validated stop target: only these canonical names may enter a PowerShell command.
-pub(super) struct ProcessTarget {
-    pid: std::num::NonZeroU32,
-    executable: &'static str,
-}
-impl ProcessTarget {
-    pub(super) fn pid(&self) -> u32 {
-        self.pid.get()
-    }
-    pub(super) fn executable(&self) -> &'static str {
-        self.executable
-    }
-    pub fn new(pid: u32, executable: &str) -> Result<Self, Error> {
-        let pid =
-            std::num::NonZeroU32::new(pid).ok_or_else(|| Error::Invalid("PID должен быть положительным.".into()))?;
-        let executable = ["FME", "OEService", "OEExecTask"]
-            .into_iter()
-            .find(|name| {
-                executable.eq_ignore_ascii_case(name) || executable.eq_ignore_ascii_case(&format!("{name}.exe"))
-            })
-            .ok_or_else(|| Error::Invalid("Можно завершать только процессы Восточного экспресса.".into()))?;
-        Ok(Self { pid, executable })
-    }
+#[derive(Debug, Deserialize)]
+pub struct CoreEnvironment {
+    #[serde(default)]
+    pub metadata: ReleaseInfo,
+    pub id: String,
+    pub name: String,
+    pub directory: String,
+    pub present: bool,
+    pub has_client_32: bool,
+    pub has_client_64: bool,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn stop_target_rejects_zero_pid_and_command_text() {
-        assert!(ProcessTarget::new(0, "FME").is_err());
-        assert!(ProcessTarget::new(42, "FME'; Stop-Process").is_err());
-        assert_eq!(ProcessTarget::new(42, "fMe.exe").unwrap().executable, "FME");
-    }
-    #[test]
-    fn registry_rejects_duplicate_environment_ids() {
-        let registry = Registry {
-            environments: vec![
-                Environment {
-                    id: "same".into(),
-                    name: "A".into(),
-                    workspace_path: "C:/OE".into(),
-                    release: None,
-                    client_launcher: None,
-                    contours: vec![],
-                },
-                Environment {
-                    id: "same".into(),
-                    name: "B".into(),
-                    workspace_path: "C:/OE2".into(),
-                    release: None,
-                    client_launcher: None,
-                    contours: vec![],
-                },
-            ],
-        };
-        assert!(registry.validate().is_err());
+#[derive(Debug, Default, Deserialize)]
+pub struct ReleaseInfo {
+    pub binary_build: Option<String>,
+    pub svn_revision: Option<i64>,
+    pub svn_branch_path: Option<String>,
+    pub release_name: Option<String>,
+    pub release_version: Option<String>,
+    #[serde(default)]
+    pub contours: Vec<serde_json::Value>,
+}
+
+impl CoreEnvironment {
+    pub fn title(&self) -> String {
+        if let Some(name) = self.metadata.release_name.as_ref().filter(|v| !v.is_empty()) {
+            return name.clone();
+        }
+        let version = self.metadata.release_version.as_deref().or_else(|| {
+            self.name.rsplitn(3, '-').nth(1).filter(|v| v.contains('.') && v.split('.').all(|n| n.parse::<u32>().is_ok()))
+        });
+        version.map(|v| format!("Релиз {v}")).unwrap_or_else(|| self.name.clone())
     }
 }

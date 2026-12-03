@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "environment_id": {
+      "type": "string"
+    },
+    "expected_metadata_revision": {
+      "type": "integer"
+    },
+    "preview_hash": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "environment_id",
+    "expected_metadata_revision",
+    "preview_hash"
+  ],
+  "additionalProperties": false
+}

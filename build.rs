@@ -23,6 +23,21 @@ struct Tool {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-env-changed={SYNC}");
+    println!("cargo:rerun-if-changed=native/oe-core.exe");
+    use sha2::{Digest, Sha256};
+    let binary = fs::read("native/oe-core.exe")
+        .map_err(|_| "Bundle native/oe-core.exe before building the plugin; see scripts/bundle-core.ps1")?;
+    if binary.len() > 16 * 1024 * 1024 {
+        return Err("Native core exceeds the SDK private-file write limit".into());
+    }
+    let digest = format!("{:x}", Sha256::digest(&binary));
+    let metadata: serde_json::Value =
+        serde_json::from_str(fs::read_to_string("native/core.json")?.trim_start_matches('\u{feff}'))?;
+    if metadata["sha256"] != digest {
+        return Err("Native core checksum differs from native/core.json; run scripts/bundle-core.ps1".into());
+    }
+    println!("cargo:rerun-if-changed=native/core.json");
+    println!("cargo:rustc-env=OE_CORE_BUNDLE_HASH={digest}");
     println!("cargo:rerun-if-changed=plugin.toml");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=schemas/mcp");
@@ -57,11 +72,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Move MCP declarations into src/<module>/tools.toml".into());
     }
     let mut expected = format!("{base}{MARKER}\n");
-    let mut routes = String::from("const ROUTES: &[(&str, Handler)] = &[\n");
-    for (name, (module, tool)) in tools {
+    let mut routes = String::from("const ROUTES: &[&str] = &[\n");
+    for (name, (_module, tool)) in tools {
         expected.push_str("\n[[contributes.mcpTools]]\n");
         expected.push_str(&toml::to_string(&tool)?);
-        routes.push_str(&format!("    ({name:?}, crate::{module}::mcp::r#{name}),\n"));
+        routes.push_str(&format!("    {name:?},\n"));
     }
     routes.push_str("];\n");
     if manifest != expected {

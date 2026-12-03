@@ -1,16 +1,15 @@
 use openidea_plugin::{Context, Error, Event, Invocation, NotificationLevel, Plugin, host, register_plugin};
 
+mod core;
+mod status;
 pub mod environments;
 mod mcp;
-pub mod site;
-mod tasks;
-pub mod user;
 
 #[derive(Default)]
 pub struct EastExpress {
-    tasks: tasks::Service,
-    environments: environments::Service,
-    site: site::Service,
+    core: core::Connector,
+    synced_metadata: std::collections::HashMap<String, serde_json::Value>,
+    status: status::StatusBridge,
 }
 
 impl Plugin for EastExpress {
@@ -24,16 +23,20 @@ impl Plugin for EastExpress {
 
     fn handle_events(&mut self, events: &[Event], ctx: &Invocation) {
         if events.iter().any(|event| matches!(event,Event::Other{kind,..} if kind=="settings-changed")) {
-            self.site.invalidate();
-            self.tasks.invalidate();
+            self.core.invalidate();
         }
         environments::refresh_on_changes(events, ctx);
     }
 
-    fn run_command(&mut self, id: &str, _: &Invocation, _: Option<&str>) -> Result<Option<String>, Error> {
+    fn run_command(&mut self, id: &str, ctx: &Invocation, arg: Option<&str>) -> Result<Option<String>, Error> {
         match id {
+            "contour-connection" => {
+                let message = environments::card::connection(self, ctx, arg)?;
+                host::notify(NotificationLevel::Info, "Подключение контура", &message);
+                Ok(None)
+            }
             "check-tasks-mcp" => {
-                self.tasks.check_connection()?;
+                self.core.call("tasks_check", serde_json::json!({}))?;
                 Ok(Some("Соединение установлено. MCP-сервер принял запрос инициализации с сохранённым токеном.".into()))
             }
             "about" => {

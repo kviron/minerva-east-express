@@ -1,12 +1,7 @@
-//! OE environments: public service and models; private storage, codecs and process backend.
-mod config;
-pub(crate) mod mcp;
+//! Presentation DTOs and views; project and process operations belong to oe-core.
 mod model;
-mod processes;
-mod repository;
-mod service;
+pub(crate) mod card;
 mod view;
-pub use config::CONFIG_PATH;
-pub use model::{Contour, ContourRole, Database, Environment, Process, Registry, Release, SvnSource};
-pub use service::Service;
+pub const CONFIG_PATH: &str = ".conf/east-express.toml";
+pub use model::{Contour, ContourRole, CoreEnvironment, Database, Environment, Process, Registry, Release, SvnSource};
 pub(crate) use view::refresh_on_changes;

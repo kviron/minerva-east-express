@@ -1,15 +1,19 @@
 id = "minerva.east-express"
 name = "Восточный экспресс"
-version = "0.1.6"
+version = "0.1.7"
 description = "Базовый плагин Восточного экспресса для Minerva IDE."
 categories = ["tools"]
-engines.openidea = "^1.18"
+engines.openidea = "^1.19"
 wasm = "dist/plugin.wasm"
 activation = ["on-event:file-saved", "on-event:files-changed", "on-event:settings-changed"]
 
 [capabilities]
-required = ["storage", "secrets", "project.read", "project.write", "events"]
-optional = ["net:setting:tasksMcpEndpoint", "process:powershell", "net:dev.oe-it.ru", "net:oe-it.ru"]
+required = ["editor.read", "storage", "secrets", "project.read", "project.write", "events"]
+optional = ["process:powershell", "net:127.0.0.1"]
+
+[[contributes.secrets]]
+name = "oe-core-api-token"
+label = "Подключение к ядру (управляется плагином)"
 
 [[contributes.secrets]]
 name = "oe-user-password"
@@ -28,6 +32,25 @@ category = "Восточный экспресс"
 id = "check-tasks-mcp"
 title = "Восточный экспресс: Проверить соединение с MCP задач"
 category = "Восточный экспресс"
+
+[[contributes.customEditors]]
+id = "release-card"
+title = "Карточка релиза"
+patterns = ["*.oe-release"]
+priority = "default"
+layout = "tab"
+showTextAction = false
+
+[[contributes.commands]]
+id = "contour-connection"
+title = "Показать подключение контура"
+category = "Восточный экспресс"
+
+[[contributes.menus]]
+menu = "viewItem.context"
+view = "release-card"
+command = "contour-connection"
+when = "viewItemKind == 'contour'"
 
 [[contributes.views]]
 id = "environments"
@@ -74,6 +97,20 @@ title = "MCP"
 schema = "schemas/settings/mcp.json"
 
 # Generated MCP declarations. Edit src/<module>/tools.toml.
+
+[[contributes.mcpTools]]
+name = "environment_sync_apply"
+description = "Apply reviewed environment synchronization with its preview hash and metadata revision."
+inputSchema = "schemas/mcp/environments/environment-sync-apply.json"
+readOnly = false
+destructive = false
+
+[[contributes.mcpTools]]
+name = "environment_sync_preview"
+description = "Preview contours from rdboadm.ini and SVN working copies without changes."
+inputSchema = "schemas/mcp/environments/environment-sync-preview.json"
+readOnly = true
+destructive = false
 
 [[contributes.mcpTools]]
 name = "force_stop_process"
